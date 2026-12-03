@@ -10,6 +10,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,9 +48,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,73 +80,71 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = PaketshopScheme) {
-                PaketshopScreen(
-                    store = store,
-                    onOpenBusinessPortal = { carrier, code ->
-                        try {
-                            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Sendungsnummer", code))
-                        } catch (_: Exception) {
-                            Toast.makeText(this, "Sendungsnummer konnte nicht kopiert werden.", Toast.LENGTH_LONG).show()
-                        }
-                        val portalUrl = PortalCatalog.businessPortal(carrier)
-                        if (portalUrl == null) {
-                            Toast.makeText(this, "Kein freigegebenes Geschäftskundenportal hinterlegt.", Toast.LENGTH_LONG).show()
-                        } else {
-                            try {
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl)))
-                            } catch (_: Exception) {
-                                Toast.makeText(this, "Portal konnte nicht geöffnet werden. Öffne es bitte manuell.", Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    },
-                    onScan = { onCode, onError, onCancel ->
-                        try {
-                            val options = GmsBarcodeScannerOptions.Builder()
-                                .setBarcodeFormats(ScannerFormats.formats.first(), *ScannerFormats.formats.drop(1).toIntArray())
-                                .enableAutoZoom()
-                                .allowManualInput()
-                                .build()
+            var scannerVisible by remember { mutableStateOf(false) }
+            var scanCodeHandler by remember { mutableStateOf<((String, String) -> Unit)?>(null) }
+            var scanErrorHandler by remember { mutableStateOf<((String) -> Unit)?>(null) }
+            var scanCancelHandler by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-                            GmsBarcodeScanning.getClient(this, options).startScan()
-                                .addOnSuccessListener { barcode ->
-                                    val value = barcode.rawValue
-                                    if (value.isNullOrBlank()) {
-                                        onError("Der Scanner hat keinen lesbaren Inhalt geliefert.")
-                                    } else {
-                                        onCode(value, formatName(barcode.format))
-                                    }
+            MaterialTheme(colorScheme = PaketshopScheme) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    PaketshopScreen(
+                        store = store,
+                        onOpenBusinessPortal = { carrier, code ->
+                            try {
+                                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Sendungsnummer", code))
+                            } catch (_: Exception) {
+                                Toast.makeText(this@MainActivity, "Sendungsnummer konnte nicht kopiert werden.", Toast.LENGTH_LONG).show()
+                            }
+                            val portalUrl = PortalCatalog.businessPortal(carrier)
+                            if (portalUrl == null) {
+                                Toast.makeText(this@MainActivity, "Kein freigegebenes Geschäftskundenportal hinterlegt.", Toast.LENGTH_LONG).show()
+                            } else {
+                                try {
+                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl)))
+                                } catch (_: Exception) {
+                                    Toast.makeText(this@MainActivity, "Portal konnte nicht geöffnet werden. Öffne es bitte manuell.", Toast.LENGTH_LONG).show()
                                 }
-                                .addOnCanceledListener { onCancel() }
-                                .addOnFailureListener {
-                                    onError("Google Code Scanner ist nicht verfügbar. Prüfe Google Play-Dienste und Internetverbindung oder gib den Code manuell ein.")
-                                }
-                        } catch (_: Exception) {
-                            onError("Scanner konnte nicht gestartet werden. Prüfe Google Play-Dienste oder gib den Code manuell ein.")
+                            }
+                        },
+                        onScan = { onCode, onError, onCancel ->
+                            scanCodeHandler = onCode
+                            scanErrorHandler = onError
+                            scanCancelHandler = onCancel
+                            scannerVisible = true
                         }
+                    )
+
+                    if (scannerVisible) {
+                        CameraScannerScreen(
+                            onCode = { code, format ->
+                                scannerVisible = false
+                                scanCodeHandler?.invoke(code, format)
+                                scanCodeHandler = null
+                                scanErrorHandler = null
+                                scanCancelHandler = null
+                            },
+                            onError = { error ->
+                                scannerVisible = false
+                                scanErrorHandler?.invoke(error)
+                                scanCodeHandler = null
+                                scanErrorHandler = null
+                                scanCancelHandler = null
+                            },
+                            onCancel = {
+                                scannerVisible = false
+                                scanCancelHandler?.invoke()
+                                scanCodeHandler = null
+                                scanErrorHandler = null
+                                scanCancelHandler = null
+                            }
+                        )
                     }
-                )
+                }
             }
         }
     }
 
-    private fun formatName(format: Int): String = when (format) {
-        Barcode.FORMAT_CODE_128 -> "CODE_128"
-        Barcode.FORMAT_CODE_39 -> "CODE_39"
-        Barcode.FORMAT_CODE_93 -> "CODE_93"
-        Barcode.FORMAT_QR_CODE -> "QR"
-        Barcode.FORMAT_PDF417 -> "PDF417"
-        Barcode.FORMAT_AZTEC -> "AZTEC"
-        Barcode.FORMAT_DATA_MATRIX -> "DATA_MATRIX"
-        Barcode.FORMAT_ITF -> "ITF"
-        Barcode.FORMAT_EAN_13 -> "EAN_13"
-        Barcode.FORMAT_EAN_8 -> "EAN_8"
-        Barcode.FORMAT_CODABAR -> "CODABAR"
-        Barcode.FORMAT_UPC_A -> "UPC_A"
-        Barcode.FORMAT_UPC_E -> "UPC_E"
-        else -> "UNKNOWN"
-    }
 }
 
 @androidx.compose.runtime.Composable
