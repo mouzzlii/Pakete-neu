@@ -47,7 +47,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-@ExperimentalGetImage
+@OptIn(ExperimentalGetImage::class)
 @Composable
 internal fun CameraScannerScreen(
     onCode: (String, String) -> Unit,
