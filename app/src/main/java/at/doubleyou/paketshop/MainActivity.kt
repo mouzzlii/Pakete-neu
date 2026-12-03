@@ -75,7 +75,10 @@ class MainActivity : ComponentActivity() {
                                 Barcode.FORMAT_DATA_MATRIX,
                                 Barcode.FORMAT_ITF,
                                 Barcode.FORMAT_EAN_13,
-                                Barcode.FORMAT_EAN_8
+                                Barcode.FORMAT_EAN_8,
+                                Barcode.FORMAT_CODABAR,
+                                Barcode.FORMAT_UPC_A,
+                                Barcode.FORMAT_UPC_E
                             )
                             .enableAutoZoom()
                             .build()
@@ -89,7 +92,7 @@ class MainActivity : ComponentActivity() {
                                     onCode(value, formatName(barcode.format))
                                 }
                             }
-                            .addOnCanceledListener { }
+                            .addOnCanceledListener { onError("Scan abgebrochen.") }
                             .addOnFailureListener { error ->
                                 onError("Scanner nicht verfügbar: ${error.localizedMessage ?: "unbekannter Fehler"}")
                             }
@@ -110,6 +113,9 @@ class MainActivity : ComponentActivity() {
         Barcode.FORMAT_ITF -> "ITF"
         Barcode.FORMAT_EAN_13 -> "EAN_13"
         Barcode.FORMAT_EAN_8 -> "EAN_8"
+        Barcode.FORMAT_CODABAR -> "CODABAR"
+        Barcode.FORMAT_UPC_A -> "UPC_A"
+        Barcode.FORMAT_UPC_E -> "UPC_E"
         else -> "UNKNOWN"
     }
 }
