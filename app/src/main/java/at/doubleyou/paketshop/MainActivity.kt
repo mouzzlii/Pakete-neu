@@ -168,8 +168,12 @@ private fun PaketshopScreen(
         pendingCode = resolution.normalizedCode
         pendingSymbology = symbology
         manualCode = ""
-        selectedCarrier = ""
-        notice = "Code erkannt. Bitte Paketdienst bestätigen."
+        selectedCarrier = resolution.detectedCarrier.orEmpty()
+        notice = if (resolution.status == ResolutionStatus.AUTO_DETECTED) {
+            "${resolution.reason} Bitte bestätigen."
+        } else {
+            "Code erkannt. Bitte Paketdienst bestätigen."
+        }
         invalid = false
     }
 
@@ -291,7 +295,13 @@ private fun PaketshopScreen(
                             enabled = selectedCarrier.isNotBlank(),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Bestätigen & Geschäftskundenportal öffnen")
+                            Text(
+                                if (selectedCarrier.isBlank()) {
+                                    "Bestätigen & Geschäftskundenportal öffnen"
+                                } else {
+                                    "$selectedCarrier bestätigen & Portal öffnen"
+                                }
+                            )
                         }
                     }
                 }
