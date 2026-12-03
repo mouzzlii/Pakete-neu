@@ -398,8 +398,8 @@ internal fun isInsideCenterScanWindow(
     imageWidth: Int,
     imageHeight: Int,
     rotationDegrees: Int,
-    windowTopFraction: Float = 0.36f,
-    windowBottomFraction: Float = 0.64f
+    windowTopFraction: Float = 0.38f,
+    windowBottomFraction: Float = 0.62f
 ): Boolean {
     if (bounds == null || imageWidth <= 0 || imageHeight <= 0) return false
     val uprightHeight = if (rotationDegrees == 90 || rotationDegrees == 270) imageWidth else imageHeight
