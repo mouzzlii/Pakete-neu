@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -100,7 +103,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     },
-                    onScan = { onCode, onError ->
+                    onScan = { onCode, onError, onCancel ->
                         try {
                             val options = GmsBarcodeScannerOptions.Builder()
                                 .setBarcodeFormats(ScannerFormats.formats.first(), *ScannerFormats.formats.drop(1).toIntArray())
@@ -117,7 +120,7 @@ class MainActivity : ComponentActivity() {
                                         onCode(value, formatName(barcode.format))
                                     }
                                 }
-                                .addOnCanceledListener { onError("Scan abgebrochen.") }
+                                .addOnCanceledListener { onCancel() }
                                 .addOnFailureListener {
                                     onError("Google Code Scanner ist nicht verfügbar. Prüfe Google Play-Dienste und Internetverbindung oder gib den Code manuell ein.")
                                 }
@@ -152,7 +155,7 @@ class MainActivity : ComponentActivity() {
 private fun PaketshopScreen(
     store: ParcelStore,
     onOpenBusinessPortal: (String, String) -> Unit,
-    onScan: ((String, String) -> Unit, (String) -> Unit) -> Unit
+    onScan: ((String, String) -> Unit, (String) -> Unit, () -> Unit) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var parcels by remember { mutableStateOf(emptyList<ParcelRecord>()) }
@@ -246,7 +249,7 @@ private fun PaketshopScreen(
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -284,6 +287,11 @@ private fun PaketshopScreen(
                             isScanning = false
                             notice = error
                             noticeTone = NoticeTone.ERROR
+                        },
+                        {
+                            isScanning = false
+                            notice = "Scan abgebrochen."
+                            noticeTone = NoticeTone.NEUTRAL
                         }
                     )
                 },
@@ -375,7 +383,7 @@ private fun PaketshopScreen(
                 Text("Noch keine Pakete erfasst.", style = MaterialTheme.typography.bodyMedium)
             } else {
                 LazyColumn(
-                    modifier = Modifier.weight(1f, fill = true),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(parcels, key = { it.id }) { parcel ->
