@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -57,10 +58,21 @@ class MainActivity : ComponentActivity() {
                 PaketshopScreen(
                     store = store,
                     onOpenBusinessPortal = { carrier, code ->
-                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Sendungsnummer", code))
-                        PortalCatalog.businessPortal(carrier)?.let { url ->
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        try {
+                            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Sendungsnummer", code))
+                        } catch (_: Exception) {
+                            Toast.makeText(this, "Sendungsnummer konnte nicht kopiert werden.", Toast.LENGTH_LONG).show()
+                        }
+                        val portalUrl = PortalCatalog.businessPortal(carrier)
+                        if (portalUrl == null) {
+                            Toast.makeText(this, "Kein freigegebenes Geschäftskundenportal hinterlegt.", Toast.LENGTH_LONG).show()
+                        } else {
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl)))
+                            } catch (_: Exception) {
+                                Toast.makeText(this, "Portal konnte nicht geöffnet werden. Öffne es bitte manuell.", Toast.LENGTH_LONG).show()
+                            }
                         }
                     },
                     onScan = { onCode, onError ->
@@ -138,7 +150,12 @@ private fun PaketshopScreen(
     var invalid by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        parcels = withContext(Dispatchers.IO) { store.all() }
+        try {
+            parcels = withContext(Dispatchers.IO) { store.all() }
+        } catch (_: Exception) {
+            notice = "Paketliste konnte nicht geladen werden. Bitte App neu starten; vorhandene Daten bleiben unangetastet."
+            invalid = true
+        }
     }
 
     fun acceptCode(raw: String, symbology: String) {
@@ -166,10 +183,22 @@ private fun PaketshopScreen(
         val formatToSave = pendingSymbology
         val carrierToSave = selectedCarrier
         scope.launch {
-            val inserted = withContext(Dispatchers.IO) {
-                store.add(codeToSave, carrierToSave, formatToSave)
+            val inserted = try {
+                withContext(Dispatchers.IO) {
+                    store.add(codeToSave, carrierToSave, formatToSave)
+                }
+            } catch (_: Exception) {
+                notice = "Paket konnte nicht gespeichert werden. Bitte erneut versuchen."
+                invalid = true
+                return@launch
             }
-            parcels = withContext(Dispatchers.IO) { store.all() }
+            try {
+                parcels = withContext(Dispatchers.IO) { store.all() }
+            } catch (_: Exception) {
+                notice = "Paket wurde gespeichert, aber die Liste konnte nicht aktualisiert werden."
+                invalid = true
+                return@launch
+            }
             pendingCode = ""
             selectedCarrier = ""
             notice = if (inserted) {
