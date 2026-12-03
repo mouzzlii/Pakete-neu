@@ -13,6 +13,14 @@ Eigenständige Neuentwicklung auf Basis der Paketshop-Anforderungen. TRAKUNA die
 - DPD/Hermes/GLS/UPS: keine automatische Zuordnung aus bloßer Länge oder geratenen Präfixen
 - Nach Bestätigung wird die Sendungsnummer in die Zwischenablage kopiert und das offizielle Geschäftskundenportal geöffnet
 
+## Scanner- und Farbsystem
+
+- Der Google Code Scanner bleibt erhalten; Auto-Zoom und manuelle Eingabe bleiben aktiv.
+- Ein Scan kann nicht versehentlich mehrfach gleichzeitig gestartet werden; Start-/Fehler-/Ergebniszustände werden klar angezeigt.
+- Alle bisher unterstützten Barcodeformate bleiben verfügbar, damit auch EAN-/UPC-kodierte Sendungsnummern lesbar bleiben.
+- Die Oberfläche verwendet die W-Materialwelt: metallisches Waldgrün als Hauptakzent, Gold als zurückhaltender Zweitakzent und Electric Blue für ergänzende Hinweise. Die Original-W-Primärfarbe bzw. das Original-Logo werden nicht nachgebildet oder verändert.
+- Statusfarben: Grün = erkannt/erfolgreich, Gold = Paketdienstbestätigung nötig, Rot = Fehler. Die Farbwerte sind eine UI-Annäherung an die Markenleitlinien, keine Festlegung der exakten Original-W-Farbwerte.
+
 ## Unterstützte Barcodeformate
 
 Code 128, Code 39, Code 93, QR, PDF417, Aztec, Data Matrix, ITF, EAN-13, EAN-8, Codabar, UPC-A und UPC-E.
