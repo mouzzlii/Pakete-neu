@@ -34,3 +34,10 @@ internal class StableBarcodeGate(
         consecutiveMatches = 0
     }
 }
+
+/**
+ * Never choose an arbitrary barcode when a label contains multiple distinct
+ * decoded values. The user can move closer to isolate the intended shipment code.
+ */
+internal fun distinctBarcodeValues(values: Iterable<String?>): List<String> =
+    values.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }.distinct()
