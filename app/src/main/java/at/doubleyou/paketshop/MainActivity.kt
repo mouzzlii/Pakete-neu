@@ -192,6 +192,8 @@ private fun PaketshopScreen(
         selectedCarrier = resolution.detectedCarrier.orEmpty()
         notice = if (resolution.status == ResolutionStatus.AUTO_DETECTED) {
             "${resolution.reason} Bitte bestätigen."
+        } else if (resolution.suggestedCarrier != null) {
+            "Code erkannt. ${resolution.reason}"
         } else {
             "Code erkannt. Bitte Paketdienst bestätigen."
         }
