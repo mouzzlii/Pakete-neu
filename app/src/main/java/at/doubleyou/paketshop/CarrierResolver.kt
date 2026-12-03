@@ -16,16 +16,18 @@ data class CarrierResolution(
 /**
  * Fail-closed carrier detection.
  *
- * The Austrian Post rule follows its published July 2025 business-label manual:
- * 22-digit IdentCode, partner ID 10, documented PPC and Modulo-10 3/1 checksum.
- * Other carriers are not inferred from length or guessed prefixes.
+ * A 22-digit numeric code with the Austrian Post layout and checksum is not
+ * sufficient to identify the carrier: official Hermes tracking examples use
+ * the same overlapping structure. Keep carrier assignment manual until a
+ * verified carrier-specific discriminator is available.
  */
 object CarrierResolver {
     private const val MAX_CODE_LENGTH = 2048
-    private const val AUSTRIAN_POST = "Österreichische Post"
-    private val AUSTRIAN_POST_PRODUCT_CODES = setOf("01", "02", "07", "08", "10", "12", "30", "39")
 
-    fun resolve(rawValue: String?, symbology: String? = null): CarrierResolution {
+    fun resolve(
+        rawValue: String?,
+        @Suppress("UNUSED_PARAMETER") symbology: String? = null
+    ): CarrierResolution {
         val code = rawValue?.trim().orEmpty()
         if (code.isEmpty()) {
             return CarrierResolution(ResolutionStatus.INVALID, reason = "Kein lesbarer Code.")
@@ -44,33 +46,10 @@ object CarrierResolver {
             )
         }
 
-        if (isAustrianPostIdentCode(code, symbology)) {
-            return CarrierResolution(
-                status = ResolutionStatus.AUTO_DETECTED,
-                normalizedCode = code,
-                reason = "Österreichische Post anhand IdentCode-Struktur und Prüfziffer erkannt.",
-                detectedCarrier = AUSTRIAN_POST
-            )
-        }
-
         return CarrierResolution(
             status = ResolutionStatus.NEEDS_CARRIER_CONFIRMATION,
             normalizedCode = code,
-            reason = "Paketdienst muss bestätigt werden."
+            reason = "Paketdienst muss bestätigt werden. Barcodeformat und Prüfziffer reichen nicht für eine eindeutige Zuordnung."
         )
-    }
-
-    private fun isAustrianPostIdentCode(code: String, symbology: String?): Boolean {
-        if (symbology != "CODE_128" && symbology != "MANUAL") return false
-        if (code.length != 22 || code.any { !it.isDigit() } || !code.startsWith("10")) return false
-
-        val productCode = code.substring(15, 17)
-        if (productCode !in AUSTRIAN_POST_PRODUCT_CODES) return false
-
-        val weightedSum = code.take(21).mapIndexed { index, char ->
-            char.digitToInt() * if (index % 2 == 0) 3 else 1
-        }.sum()
-        val expectedChecksum = (10 - (weightedSum % 10)) % 10
-        return code.last().digitToInt() == expectedChecksum
     }
 }
