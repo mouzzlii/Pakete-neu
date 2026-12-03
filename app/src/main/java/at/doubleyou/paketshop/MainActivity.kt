@@ -54,7 +54,6 @@ import kotlinx.coroutines.withContext
 private val PaketshopForest = Color(0xFF174A3A)
 private val PaketshopGold = Color(0xFFC5A15A)
 private val PaketshopBlue = Color(0xFF397F9A)
-private val PaketshopCopper = Color(0xFFB8734F)
 private val PaketshopScheme = lightColorScheme(
     primary = PaketshopForest,
     onPrimary = Color.White,
@@ -197,7 +196,7 @@ private fun PaketshopScreen(
     fun savePending() {
         if (pendingCode.isBlank() || selectedCarrier.isBlank()) {
             notice = "Bitte zuerst einen Paketdienst auswählen."
-            invalid = true
+            noticeTone = NoticeTone.ERROR
             return
         }
         val codeToSave = pendingCode
@@ -225,7 +224,7 @@ private fun PaketshopScreen(
                 } else {
                     "Paketliste konnte nicht aktualisiert werden. Der Code war bereits vorhanden."
                 }
-                invalid = true
+                noticeTone = NoticeTone.ERROR
                 return@launch
             }
             notice = if (inserted) {
