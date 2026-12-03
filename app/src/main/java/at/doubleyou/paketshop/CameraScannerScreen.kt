@@ -23,7 +23,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -237,7 +240,7 @@ internal fun CameraScannerScreen(
                                                             ?.let { it to barcode.format }
                                                     }
                                                     .distinctBy { it.first }
-                                                    .take(5)
+                                                    .take(12)
                                                 scannerStatus = "Mehrere Codes erkannt. Tippe den Sendungsbarcode an:"
                                             }
                                         }
@@ -302,7 +305,10 @@ internal fun CameraScannerScreen(
             }
             if (candidateChoices.isNotEmpty()) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp)
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     candidateChoices.forEach { (value, format) ->
@@ -315,7 +321,7 @@ internal fun CameraScannerScreen(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(value, maxLines = 1)
+                            Text("$value  ·  \${barcodeFormatName(format)}", maxLines = 1)
                         }
                     }
                 }
