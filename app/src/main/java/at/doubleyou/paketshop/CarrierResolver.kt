@@ -10,7 +10,8 @@ data class CarrierResolution(
     val status: ResolutionStatus,
     val normalizedCode: String = "",
     val reason: String = "",
-    val detectedCarrier: String? = null
+    val detectedCarrier: String? = null,
+    val suggestedCarrier: String? = null
 )
 
 /**
@@ -46,10 +47,33 @@ object CarrierResolver {
             )
         }
 
+        // Format hints are advisory only. Never preselect or auto-route a carrier:
+        // customer references and other carrier identifiers can overlap.
+        val glsShape = (code.length == 8 && code.any(Char::isLetter) && code.all(Char::isLetterOrDigit)) ||
+            (code.length in 11..12 && code.all(Char::isDigit))
+        // DPD's documented Code 128 payload contains 28 characters:
+        // ID(1) + postcode(7) + tracking(14) + service(3) + country(3).
+        val dpdShape = symbology.equals("CODE_128", ignoreCase = true) &&
+            code.matches(Regex("[A-Z0-9]{12}[0-9]{16}"))
+        // UPS standard tracking IDs are 1Z followed by 16 alphanumeric characters.
+        val upsShape = code.matches(Regex("1Z[A-Z0-9]{16}", RegexOption.IGNORE_CASE))
+        val suggestedCarrier = when {
+            glsShape -> "GLS"
+            dpdShape -> "DPD"
+            upsShape -> "UPS"
+            else -> null
+        }
+        val hint = when (suggestedCarrier) {
+            "GLS" -> "Codeformat passt zu einer GLS-TrackID oder GLS-Paketnummer."
+            "DPD" -> "Codeformat passt zum dokumentierten DPD-Code-128-Label."
+            "UPS" -> "Codeformat passt zu einer UPS-1Z-Sendungsnummer."
+            else -> "Paketdienst muss bestätigt werden. Barcodeformat und Prüfziffer reichen nicht für eine eindeutige Zuordnung."
+        }
         return CarrierResolution(
             status = ResolutionStatus.NEEDS_CARRIER_CONFIRMATION,
             normalizedCode = code,
-            reason = "Paketdienst muss bestätigt werden. Barcodeformat und Prüfziffer reichen nicht für eine eindeutige Zuordnung."
+            reason = "$hint Bitte Paketdienst bestätigen.",
+            suggestedCarrier = suggestedCarrier
         )
     }
 }

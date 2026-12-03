@@ -62,6 +62,60 @@ class CarrierResolverTest {
     }
 
     @Test
+    fun knownGlsTrackIdGetsOnlyANonBindingHint() {
+        val result = CarrierResolver.resolve("Z4EIOR5P", "CODE_128")
+        assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
+        assertNull(result.detectedCarrier)
+        assertEquals("GLS", result.suggestedCarrier)
+    }
+
+    @Test
+    fun documentedGlsElevenDigitParcelNumberGetsOnlyANonBindingHint() {
+        val result = CarrierResolver.resolve("31220879741", "CODE_128")
+        assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
+        assertNull(result.detectedCarrier)
+        assertEquals("GLS", result.suggestedCarrier)
+    }
+
+    @Test
+    fun dpdCode128PayloadGetsOnlyANonBindingHint() {
+        val result = CarrierResolver.resolve("A123456700001234567890123456", "CODE_128")
+        assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
+        assertNull(result.detectedCarrier)
+        assertEquals("DPD", result.suggestedCarrier)
+    }
+
+    @Test
+    fun dpdShapeInOtherSymbologyDoesNotGetHint() {
+        val result = CarrierResolver.resolve("A123456700001234567890123456", "QR")
+        assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
+        assertNull(result.suggestedCarrier)
+    }
+
+    @Test
+    fun upsOneZTrackingShapeGetsOnlyANonBindingHint() {
+        val result = CarrierResolver.resolve("1Z999AA10123456784", "CODE_128")
+        assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
+        assertNull(result.detectedCarrier)
+        assertEquals("UPS", result.suggestedCarrier)
+    }
+
+    @Test
+    fun ordinaryEighteenCharacterCodeDoesNotGetUpsHint() {
+        val result = CarrierResolver.resolve("999AA1012345678400", "CODE_128")
+        assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
+        assertNull(result.suggestedCarrier)
+    }
+
+    @Test
+    fun ambiguousTenDigitCodeDoesNotGetGlsHint() {
+        val result = CarrierResolver.resolve("0400932541", "CODE_128")
+        assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
+        assertNull(result.detectedCarrier)
+        assertNull(result.suggestedCarrier)
+    }
+
+    @Test
     fun gs1ReferencePayloadIsRejected() {
         val result = CarrierResolver.resolve("]C1ABC123456789")
         assertEquals(ResolutionStatus.INVALID, result.status)
