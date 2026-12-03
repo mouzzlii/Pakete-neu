@@ -62,6 +62,30 @@ class CarrierResolverTest {
     }
 
     @Test
+    fun knownGlsTrackIdGetsOnlyANonBindingHint() {
+        val result = CarrierResolver.resolve("Z4EIOR5P", "CODE_128")
+        assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
+        assertNull(result.detectedCarrier)
+        assertEquals("GLS", result.suggestedCarrier)
+    }
+
+    @Test
+    fun documentedGlsElevenDigitParcelNumberGetsOnlyANonBindingHint() {
+        val result = CarrierResolver.resolve("31220879741", "CODE_128")
+        assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
+        assertNull(result.detectedCarrier)
+        assertEquals("GLS", result.suggestedCarrier)
+    }
+
+    @Test
+    fun ambiguousTenDigitCodeDoesNotGetGlsHint() {
+        val result = CarrierResolver.resolve("0400932541", "CODE_128")
+        assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
+        assertNull(result.detectedCarrier)
+        assertNull(result.suggestedCarrier)
+    }
+
+    @Test
     fun gs1ReferencePayloadIsRejected() {
         val result = CarrierResolver.resolve("]C1ABC123456789")
         assertEquals(ResolutionStatus.INVALID, result.status)
