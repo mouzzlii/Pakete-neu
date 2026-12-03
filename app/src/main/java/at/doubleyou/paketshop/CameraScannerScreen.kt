@@ -12,6 +12,8 @@ import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.ResolutionSelector
+import androidx.camera.core.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +41,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.ZoomSuggestionOptions
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.common.InputImage
@@ -105,15 +109,10 @@ internal fun CameraScannerScreen(
     var scannerStatus by remember { mutableStateOf("Barcode ruhig und vollständig in den Rahmen halten.") }
 
     DisposableEffect(previewView, lifecycleOwner, hasPermission) {
-        val scannerOptions = BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(
-                ScannerFormats.formats.first(),
-                *ScannerFormats.formats.drop(1).toIntArray()
-            )
-            .build()
-        val barcodeScanner = BarcodeScanning.getClient(scannerOptions)
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         var cameraProvider: ProcessCameraProvider? = null
+        var barcodeScanner: BarcodeScanner? = null
+        val disposed = AtomicBoolean(false)
         val processing = AtomicBoolean(false)
         val delivered = AtomicBoolean(false)
         val stableBarcodeGate = StableBarcodeGate(requiredMatches = 2)
@@ -122,16 +121,68 @@ internal fun CameraScannerScreen(
             try {
                 val provider = cameraProviderFuture.get()
                 cameraProvider = provider
+                if (disposed.get()) {
+                    provider.unbindAll()
+                    return@addListener
+                }
+
                 val preview = Preview.Builder().build().also {
                     it.surfaceProvider = previewView.surfaceProvider
                 }
+                val resolutionSelector = ResolutionSelector.Builder()
+                    .setResolutionStrategy(
+                        ResolutionStrategy(
+                            Size(1280, 720),
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                        )
+                    )
+                    .build()
                 val analysis = ImageAnalysis.Builder()
-                    .setTargetResolution(Size(1280, 720))
+                    .setResolutionSelector(resolutionSelector)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
 
+                provider.unbindAll()
+                val boundCamera = provider.bindToLifecycle(
+                    lifecycleOwner,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    preview,
+                    analysis
+                )
+                if (disposed.get()) {
+                    provider.unbindAll()
+                    return@addListener
+                }
+
+                camera = boundCamera
+                val supportedMaxZoom = boundCamera.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
+                maxZoomRatio = supportedMaxZoom
+                val zoomCallback = ZoomSuggestionOptions.ZoomCallback { suggestedRatio ->
+                    val activeCamera = camera
+                    if (!disposed.get() && activeCamera != null) {
+                        zoomRatio = suggestedRatio.coerceIn(1f, supportedMaxZoom)
+                        activeCamera.cameraControl.setZoomRatio(zoomRatio)
+                        true
+                    } else {
+                        false
+                    }
+                }
+                val scannerOptions = BarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(
+                        ScannerFormats.formats.first(),
+                        *ScannerFormats.formats.drop(1).toIntArray()
+                    )
+                    .setZoomSuggestionOptions(
+                        ZoomSuggestionOptions.Builder(zoomCallback)
+                            .setMaxSupportedZoomRatio(supportedMaxZoom)
+                            .build()
+                    )
+                    .build()
+                val activeScanner = BarcodeScanning.getClient(scannerOptions)
+                barcodeScanner = activeScanner
+
                 analysis.setAnalyzer(analysisExecutor) { imageProxy ->
-                    if (!processing.compareAndSet(false, true)) {
+                    if (disposed.get() || !processing.compareAndSet(false, true)) {
                         imageProxy.close()
                     } else {
                         val mediaImage = imageProxy.image
@@ -143,23 +194,23 @@ internal fun CameraScannerScreen(
                                 mediaImage,
                                 imageProxy.imageInfo.rotationDegrees
                             )
-                            barcodeScanner.process(inputImage)
+                            activeScanner.process(inputImage)
                                 .addOnSuccessListener { barcodes ->
-                                    val match = barcodes.firstOrNull {
-                                        !it.rawValue.isNullOrBlank() &&
-                                            it.format in ScannerFormats.formats
-                                    }
-                                    val value = match?.rawValue?.trim().orEmpty()
-                                    if (stableBarcodeGate.accept(value) && delivered.compareAndSet(false, true)) {
-                                        val format = barcodeFormatName(match?.format ?: Barcode.FORMAT_UNKNOWN)
-                                        ContextCompat.getMainExecutor(context).execute {
+                                    if (!disposed.get()) {
+                                        val match = barcodes.firstOrNull {
+                                            !it.rawValue.isNullOrBlank() &&
+                                                it.format in ScannerFormats.formats
+                                        }
+                                        val value = match?.rawValue?.trim().orEmpty()
+                                        if (stableBarcodeGate.accept(value) && delivered.compareAndSet(false, true)) {
+                                            val format = barcodeFormatName(match?.format ?: Barcode.FORMAT_UNKNOWN)
                                             scannerStatus = "Barcode erkannt."
                                             onCode(value, format)
                                         }
                                     }
                                 }
                                 .addOnFailureListener {
-                                    ContextCompat.getMainExecutor(context).execute {
+                                    if (!disposed.get()) {
                                         scannerStatus = "Lesefehler. Bitte Abstand, Licht und Fokus prüfen."
                                     }
                                 }
@@ -171,15 +222,6 @@ internal fun CameraScannerScreen(
                     }
                 }
 
-                provider.unbindAll()
-                val boundCamera = provider.bindToLifecycle(
-                    lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
-                    preview,
-                    analysis
-                )
-                camera = boundCamera
-                maxZoomRatio = boundCamera.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
                 previewView.setOnTouchListener { view, event ->
                     if (event.action == MotionEvent.ACTION_UP) {
                         val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
@@ -192,15 +234,16 @@ internal fun CameraScannerScreen(
                     true
                 }
             } catch (_: Exception) {
-                ContextCompat.getMainExecutor(context).execute {
+                if (!disposed.get()) {
                     onError("Kamera konnte nicht gestartet werden. Bitte Kameraberechtigung und Gerätekamera prüfen.")
                 }
             }
         }, ContextCompat.getMainExecutor(context))
 
         onDispose {
+            disposed.set(true)
             cameraProvider?.unbindAll()
-            barcodeScanner.close()
+            barcodeScanner?.close()
             analysisExecutor.shutdown()
             camera = null
         }
