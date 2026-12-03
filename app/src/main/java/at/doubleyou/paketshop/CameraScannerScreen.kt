@@ -109,6 +109,7 @@ internal fun CameraScannerScreen(
     var hasFlashUnit by remember { mutableStateOf(false) }
     var torchEnabled by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf<Camera?>(null) }
+    val delivered = remember { AtomicBoolean(false) }
     var scannerStatus by remember { mutableStateOf("Barcode ruhig und vollständig in den Rahmen halten.") }
     var candidateChoices by remember { mutableStateOf(emptyList<Pair<String, Int>>()) }
 
@@ -118,7 +119,6 @@ internal fun CameraScannerScreen(
         var barcodeScanner: BarcodeScanner? = null
         val disposed = AtomicBoolean(false)
         val processing = AtomicBoolean(false)
-        val delivered = AtomicBoolean(false)
         val stableBarcodeGate = StableBarcodeGate(requiredMatches = 2)
 
         cameraProviderFuture.addListener({
