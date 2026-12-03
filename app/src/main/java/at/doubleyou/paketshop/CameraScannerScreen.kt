@@ -114,7 +114,7 @@ internal fun CameraScannerScreen(
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
-            implementationMode = PreviewView.ImplementationMode.PERFORMANCE
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
