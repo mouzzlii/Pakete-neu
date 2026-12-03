@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
                             }
                             .addOnCanceledListener { onError("Scan abgebrochen.") }
                             .addOnFailureListener { error ->
-                                onError("Scanner nicht verfügbar: ${error.localizedMessage ?: "unbekannter Fehler"}")
+                                onError("Google Code Scanner ist nicht verfügbar. Prüfe Google Play-Dienste und Internetverbindung oder gib den Code manuell ein.")
                             }
                     }
                 )
