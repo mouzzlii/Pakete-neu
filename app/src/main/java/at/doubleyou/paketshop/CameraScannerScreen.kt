@@ -401,12 +401,16 @@ internal fun isInsideCenterScanWindow(
     windowTopFraction: Float = 0.38f,
     windowBottomFraction: Float = 0.62f
 ): Boolean {
-    if (bounds == null || imageWidth <= 0 || imageHeight <= 0) return false
-    val uprightHeight = if (rotationDegrees == 90 || rotationDegrees == 270) imageWidth else imageHeight
-    if (uprightHeight <= 0) return false
-    val centerY = (bounds.top.toFloat() + bounds.bottom.toFloat()) / 2f
-    val fraction = centerY / uprightHeight.toFloat()
-    return fraction in windowTopFraction..windowBottomFraction
+    if (bounds == null) return false
+    return isCenterInsideScanBand(
+        bounds.top,
+        bounds.bottom,
+        imageWidth,
+        imageHeight,
+        rotationDegrees,
+        windowTopFraction,
+        windowBottomFraction
+    )
 }
 
 @Composable
