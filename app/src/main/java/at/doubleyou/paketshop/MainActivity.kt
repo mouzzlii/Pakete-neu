@@ -203,6 +203,7 @@ private fun PaketshopScreen(
         val codeToSave = pendingCode
         val formatToSave = pendingSymbology
         val carrierToSave = selectedCarrier
+        val testModeAtSave = testMode
         scope.launch {
             val inserted = try {
                 withContext(Dispatchers.IO) {
@@ -234,7 +235,7 @@ private fun PaketshopScreen(
                 "Dieser Code ist bereits in der lokalen Paketliste."
             }
             noticeTone = if (inserted) NoticeTone.SUCCESS else NoticeTone.WARNING
-            if (inserted && !testMode) {
+            if (inserted && !testModeAtSave) {
                 onOpenBusinessPortal(carrierToSave, codeToSave)
             } else if (inserted) {
                 notice = "Testmodus: Paket lokal gespeichert. Es wurde kein Portal geöffnet und keine Sendung ausgelöst."
@@ -344,10 +345,10 @@ private fun PaketshopScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                if (selectedCarrier.isBlank()) {
-                                    "Bestätigen & Geschäftskundenportal öffnen"
-                                } else {
-                                    "$selectedCarrier bestätigen & Portal öffnen"
+                                when {
+                                    selectedCarrier.isBlank() -> "Paketdienst auswählen"
+                                    testMode -> "$selectedCarrier bestätigen & lokal speichern"
+                                    else -> "$selectedCarrier bestätigen & Portal öffnen"
                                 }
                             )
                         }
