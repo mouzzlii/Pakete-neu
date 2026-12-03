@@ -23,31 +23,26 @@ class CarrierResolverTest {
     }
 
     @Test
-    fun validAustrianPostIdentCodeIsDetectedUsingPublishedChecksum() {
+    fun knownHermesExampleWithPostLike22DigitStructureIsNeverAutoAssignedToPost() {
         val code = "1041606105947440140304"
         val result = CarrierResolver.resolve(code, "CODE_128")
-        assertEquals(ResolutionStatus.AUTO_DETECTED, result.status)
-        assertEquals(code, result.normalizedCode)
-        assertEquals("Österreichische Post", result.detectedCarrier)
-    }
-
-    @Test
-    fun validAustrianPostIdentCodeCanAlsoBeRecognizedFromManualEntry() {
-        val result = CarrierResolver.resolve("1041606105947440140304", "MANUAL")
-        assertEquals(ResolutionStatus.AUTO_DETECTED, result.status)
-        assertEquals("Österreichische Post", result.detectedCarrier)
-    }
-
-    @Test
-    fun wrongAustrianPostChecksumNeverTriggersAutomaticDetection() {
-        val result = CarrierResolver.resolve("1041606105947440140305", "CODE_128")
         assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
+        assertEquals(code, result.normalizedCode)
         assertNull(result.detectedCarrier)
     }
 
     @Test
-    fun unsupportedSymbologyNeverTriggersAutomaticPostDetection() {
-        val result = CarrierResolver.resolve("1041606105947440140304", "QR")
+    fun officialHermesTrackingExampleWithPostLike22DigitStructureIsNeverAutoAssignedToPost() {
+        val code = "1041616123737650294004"
+        val result = CarrierResolver.resolve(code, "CODE_128")
+        assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
+        assertEquals(code, result.normalizedCode)
+        assertNull(result.detectedCarrier)
+    }
+
+    @Test
+    fun numeric22DigitCodeRequiresConfirmationEvenWhenEnteredManually() {
+        val result = CarrierResolver.resolve("1041606105947440140304", "MANUAL")
         assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
         assertNull(result.detectedCarrier)
     }
