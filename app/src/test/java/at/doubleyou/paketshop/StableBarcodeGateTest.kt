@@ -1,5 +1,6 @@
 package at.doubleyou.paketshop
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,5 +40,18 @@ class StableBarcodeGateTest {
     @Test(expected = IllegalArgumentException::class)
     fun rejectsInvalidMatchCount() {
         StableBarcodeGate(requiredMatches = 0)
+    }
+
+    @Test
+    fun distinctValuesIgnoreBlanksAndDuplicateDecodes() {
+        assertEquals(
+            listOf("Z4EIOR5P", "1041606105947440140304"),
+            distinctBarcodeValues(listOf(" Z4EIOR5P ", null, "", "Z4EIOR5P", "1041606105947440140304"))
+        )
+    }
+
+    @Test
+    fun distinctValuesReturnNoCandidateForEmptyFrame() {
+        assertTrue(distinctBarcodeValues(listOf(null, " ", "")).isEmpty())
     }
 }
