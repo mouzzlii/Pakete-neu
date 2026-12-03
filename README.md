@@ -9,7 +9,7 @@ Eigenständige Neuentwicklung auf Basis der Paketshop-Anforderungen. TRAKUNA die
 - Lokale Paketliste mit SQLite
 - Manuelle Codeeingabe als Rückfallebene
 - Sicherer Testmodus ist standardmäßig aktiviert: Pakete werden lokal gespeichert, ohne Portalöffnung oder Sendungsaktion; die Portalübergabe ist bewusst manuell zuschaltbar
-- Österreichische Post: automatische Erkennung ausschließlich anhand des veröffentlichten 22-stelligen IdentCode-Aufbaus, des Produktcodes und der gültigen 3/1-Modulo-10-Prüfziffer
+- Keine automatische Paketdienst-Zuordnung aus einem 22-stelligen numerischen Code: Hermes-Beispiele können dieselbe Struktur wie österreichische Post-IdentCodes haben
 - DPD/Hermes/GLS/UPS: keine automatische Zuordnung aus bloßer Länge oder geratenen Präfixen
 - Nach Bestätigung wird die Sendungsnummer in die Zwischenablage kopiert und das offizielle Geschäftskundenportal geöffnet
 
@@ -40,10 +40,10 @@ Nur die fünf ausdrücklich vereinbarten Anbieter sind auswählbar:
 
 - Barcode-Scan und manuelle Eingabe
 - Fail-closed Codeprüfung
-- Prüfziffernvalidierte Österreichische-Post-Erkennung
+- Sichere manuelle Paketdienstbestätigung bei überlappenden Nummernformaten
 - Unklare Codes erfordern eine bewusste Paketdienst-Auswahl
 - Lokale Paketliste und Duplikatvermeidung
-- Unit-Tests für Eingabevalidierung, Post-Prüfziffer und Portal-Allowlist
+- Unit-Tests für Eingabevalidierung, bekannte Hermes-/Post-Formatüberschneidung und Portal-Allowlist
 - GitHub Actions führt Android Lint, Unit-Tests und Debug-APK-Build aus
 - Android-Backups deaktiviert und unverschlüsselter HTTP-Verkehr untersagt
 
