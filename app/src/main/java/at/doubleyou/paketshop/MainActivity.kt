@@ -1,5 +1,8 @@
 package at.doubleyou.paketshop
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -53,7 +56,9 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 PaketshopScreen(
                     store = store,
-                    onOpenBusinessPortal = { carrier ->
+                    onOpenBusinessPortal = { carrier, code ->
+                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Sendungsnummer", code))
                         PortalCatalog.businessPortal(carrier)?.let { url ->
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                         }
@@ -112,7 +117,7 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun PaketshopScreen(
     store: ParcelStore,
-    onOpenBusinessPortal: (String) -> Unit,
+    onOpenBusinessPortal: (String, String) -> Unit,
     onScan: ((String, String) -> Unit, (String) -> Unit) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -161,12 +166,12 @@ private fun PaketshopScreen(
             pendingCode = ""
             selectedCarrier = ""
             notice = if (inserted) {
-                "Paket gespeichert. Öffne das Geschäftskundenportal von $carrierToSave."
+                "Paket gespeichert. Sendungsnummer kopiert; öffne das Geschäftskundenportal von $carrierToSave."
             } else {
                 "Dieser Code ist bereits in der lokalen Paketliste."
             }
             invalid = !inserted
-            if (inserted) onOpenBusinessPortal(carrierToSave)
+            if (inserted) onOpenBusinessPortal(carrierToSave, codeToSave)
         }
     }
 
@@ -244,7 +249,7 @@ private fun PaketshopScreen(
                             enabled = selectedCarrier.isNotBlank(),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Bestätigen und Geschäftskundenportal öffnen")
+                            Text("Bestätigen, Code kopieren & Portal öffnen")
                         }
                     }
                 }
