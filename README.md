@@ -5,7 +5,7 @@ Eigenständige Neuentwicklung auf Basis der Paketshop-Anforderungen. TRAKUNA die
 ## Technische Basis
 
 - Native Android-App mit Kotlin und Jetpack Compose
-- Google Code Scanner 16.1.0 mit Auto-Zoom; Kamera-UI und Scan werden von Google Play services bereitgestellt
+- CameraX mit eigener Live-Kameravorschau und gebündeltem ML Kit Barcode Scanning 17.3.0; Erkennung läuft lokal auf dem Gerät
 - Lokale Paketliste mit SQLite
 - Manuelle Codeeingabe als Rückfallebene
 - Sicherer Testmodus ist standardmäßig aktiviert: Pakete werden lokal gespeichert, ohne Portalöffnung oder Sendungsaktion; die Portalübergabe ist bewusst manuell zuschaltbar
@@ -15,7 +15,7 @@ Eigenständige Neuentwicklung auf Basis der Paketshop-Anforderungen. TRAKUNA die
 
 ## Scanner- und Farbsystem
 
-- Der Google Code Scanner bleibt erhalten; Auto-Zoom und manuelle Eingabe bleiben aktiv.
+- Eigener CameraX-Scanbildschirm mit 1280×720 Analyseauflösung, kontinuierlichem Autofokus, Tippen-zum-Fokussieren, manuellem Zoom und lokaler ML-Kit-Erkennung. Ein Code wird erst nach zwei aufeinanderfolgenden identischen Erkennungen übernommen.
 - Ein Scan kann nicht versehentlich mehrfach gleichzeitig gestartet werden; Start-/Fehler-/Ergebniszustände werden klar angezeigt.
 - Der beim Bestätigen aktive Testmodus wird für den gesamten Speichervorgang festgehalten; ein späteres Umschalten ändert die bereits bestätigte Aktion nicht.
 - Die Bestätigungsschaltfläche benennt die konkrete Folgeaktion (lokal speichern oder Geschäftskundenportal öffnen) ausdrücklich.
@@ -55,6 +55,6 @@ Nur die fünf ausdrücklich vereinbarten Anbieter sind auswählbar:
 - Kein zentral angebundener Einzeldrucker / keine bestätigte WLAN- oder Bluetooth-Druckstrecke
 - Keine automatische Eingabe der Sendungsnummer in fremde Portalformulare; die Nummer wird vorerst in die Zwischenablage kopiert
 - Partnerportal-Login und Browser-Cookie-Verhalten müssen im echten Paketshop geprüft werden
-- Keine physischen Gerätetests auf dem Pixel 10 Pro oder anderen Geräten
+- Native CameraX-/ML-Kit-Implementierung muss nach CI-Erfolg noch auf echten Geräten mit realen Paketetiketten getestet werden; optische Qualität, Druck, Reflexionen und Etikettenzustand beeinflussen die Erkennung
 
 Ein erfolgreicher CI-Build belegt nur, dass statische Prüfungen, Unit-Tests und APK-Build in der GitHub-Umgebung erfolgreich waren. Er beweist nicht die Funktion auf realen Geräten oder die Freigabe durch Paketdienste.
