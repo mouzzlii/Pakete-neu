@@ -3,8 +3,8 @@ package at.doubleyou.paketshop
 import com.google.mlkit.vision.barcode.common.Barcode
 
 /**
- * Parcel-label symbologies only. Retail EAN/UPC and Codabar are intentionally
- * excluded to reduce accidental reads of unrelated product/retail codes.
+ * Supported parcel-label formats. Keep retail-style formats enabled as well:
+ * some valid shipment identifiers are encoded as EAN/UPC and must remain readable.
  */
 internal object ScannerFormats {
     val formats = intArrayOf(
@@ -15,6 +15,11 @@ internal object ScannerFormats {
         Barcode.FORMAT_PDF417,
         Barcode.FORMAT_AZTEC,
         Barcode.FORMAT_DATA_MATRIX,
-        Barcode.FORMAT_ITF
+        Barcode.FORMAT_ITF,
+        Barcode.FORMAT_EAN_13,
+        Barcode.FORMAT_EAN_8,
+        Barcode.FORMAT_CODABAR,
+        Barcode.FORMAT_UPC_A,
+        Barcode.FORMAT_UPC_E
     )
 }
