@@ -321,7 +321,7 @@ internal fun CameraScannerScreen(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("$value  ·  \${barcodeFormatName(format)}", maxLines = 1)
+                            Text(value + "  ·  " + barcodeFormatName(format), maxLines = 1)
                         }
                     }
                 }
