@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -109,6 +110,7 @@ internal fun CameraScannerScreen(
     var torchEnabled by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf<Camera?>(null) }
     var scannerStatus by remember { mutableStateOf("Barcode ruhig und vollständig in den Rahmen halten.") }
+    var candidateChoices by remember { mutableStateOf(emptyList<Pair<String, Int>>()) }
 
     DisposableEffect(previewView, lifecycleOwner, hasPermission) {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
@@ -207,8 +209,12 @@ internal fun CameraScannerScreen(
                                         }
                                         val values = distinctBarcodeValues(validBarcodes.map { it.rawValue })
                                         when (values.size) {
-                                            0 -> stableBarcodeGate.accept(null)
+                                            0 -> {
+                                                stableBarcodeGate.accept(null)
+                                                candidateChoices = emptyList()
+                                            }
                                             1 -> {
+                                                candidateChoices = emptyList()
                                                 val value = values.single()
                                                 val match = validBarcodes.firstOrNull {
                                                     it.rawValue?.trim() == value
@@ -225,7 +231,14 @@ internal fun CameraScannerScreen(
                                             }
                                             else -> {
                                                 stableBarcodeGate.reset()
-                                                scannerStatus = "Mehrere Barcodes erkannt. Bitte näher an den gewünschten Sendungsbarcode herangehen."
+                                                candidateChoices = validBarcodes
+                                                    .mapNotNull { barcode ->
+                                                        barcode.rawValue?.trim()?.takeIf(String::isNotEmpty)
+                                                            ?.let { it to barcode.format }
+                                                    }
+                                                    .distinctBy { it.first }
+                                                    .take(5)
+                                                scannerStatus = "Mehrere Codes erkannt. Tippe den Sendungsbarcode an:"
                                             }
                                         }
                                     }
@@ -286,6 +299,26 @@ internal fun CameraScannerScreen(
             Text(scannerStatus, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+            }
+            if (candidateChoices.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    candidateChoices.forEach { (value, format) ->
+                        OutlinedButton(
+                            onClick = {
+                                if (delivered.compareAndSet(false, true)) {
+                                    scannerStatus = "Barcode ausgewählt."
+                                    onCode(value, barcodeFormatName(format))
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(value, maxLines = 1)
+                        }
+                    }
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
