@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - app/grundaufbau-2026-12-03
+      - feature/**
   workflow_dispatch:
 
 concurrency:
