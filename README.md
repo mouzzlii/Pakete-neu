@@ -10,7 +10,8 @@ Eigenständige Neuentwicklung auf Basis der Paketshop-Anforderungen. TRAKUNA die
 - Manuelle Codeeingabe als Rückfallebene
 - Sicherer Testmodus ist standardmäßig aktiviert: Pakete werden lokal gespeichert, ohne Portalöffnung oder Sendungsaktion; die Portalübergabe ist bewusst manuell zuschaltbar
 - Keine automatische Paketdienst-Zuordnung aus einem 22-stelligen numerischen Code: Hermes-Beispiele können dieselbe Struktur wie österreichische Post-IdentCodes haben
-- DPD/Hermes/GLS/UPS: keine automatische Zuordnung aus bloßer Länge oder geratenen Präfixen
+- Format-Hinweise ohne automatische Auswahl: GLS (8-stellige alphanumerische TrackID bzw. 11/12-stellige Paketnummer), DPD (dokumentierter 28-stelliger Code-128-Aufbau) und UPS (1Z + 16 alphanumerische Zeichen). Jeder Treffer bleibt bestätigungspflichtig.
+- Hermes wird nicht anhand der 22-stelligen österreichischen Post-Struktur erraten: Die Formate überschneiden sich; eine belastbare österreichische Geschäftskunden-Spezifikation muss noch verifiziert werden.
 - Nach Bestätigung wird die Sendungsnummer in die Zwischenablage kopiert und das offizielle Geschäftskundenportal geöffnet
 
 ## Scanner- und Farbsystem
@@ -40,7 +41,7 @@ Nur die fünf ausdrücklich vereinbarten Anbieter sind auswählbar:
 
 - Barcode-Scan und manuelle Eingabe
 - Fail-closed Codeprüfung
-- Sichere manuelle Paketdienstbestätigung bei überlappenden Nummernformaten
+- Sichere manuelle Paketdienstbestätigung bei überlappenden Nummernformaten; GLS-/DPD-/UPS-Formathinweise bleiben unverbindlich
 - Unklare Codes erfordern eine bewusste Paketdienst-Auswahl
 - Lokale Paketliste und Duplikatvermeidung
 - Unit-Tests für Eingabevalidierung, bekannte Hermes-/Post-Formatüberschneidung und Portal-Allowlist
