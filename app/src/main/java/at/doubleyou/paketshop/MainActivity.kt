@@ -175,6 +175,11 @@ private fun PaketshopScreen(
     }
 
     fun acceptCode(raw: String, symbology: String) {
+        // Clear any previous selection first: an invalid new scan must never leave
+        // an older parcel code ready to be saved accidentally.
+        pendingCode = ""
+        selectedCarrier = ""
+        pendingSymbology = symbology
         val resolution = CarrierResolver.resolve(raw, symbology)
         if (resolution.status == ResolutionStatus.INVALID) {
             notice = resolution.reason
