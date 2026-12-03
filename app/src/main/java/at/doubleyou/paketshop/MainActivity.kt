@@ -271,7 +271,7 @@ private fun PaketshopScreen(
             Button(
                 onClick = {
                     isScanning = true
-                    notice = "Scanner wird gestartet. Halte den Barcode vollständig und möglichst ruhig ins Bild."
+                    notice = "Scanner aktiv. Halte den Barcode vollständig und möglichst ruhig ins Bild."
                     noticeTone = NoticeTone.NEUTRAL
                     onScan(
                         { code, format ->
@@ -289,7 +289,7 @@ private fun PaketshopScreen(
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Text(if (isScanning) "Scanner wird gestartet …" else "Barcode scannen")
+                Text(if (isScanning) "Scanner aktiv …" else "Barcode scannen")
             }
 
             OutlinedTextField(
@@ -316,7 +316,7 @@ private fun PaketshopScreen(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Erkannter Code", fontWeight = FontWeight.SemiBold)
                         Text(pendingCode, style = MaterialTheme.typography.titleMedium)
-                        Text("Format: $pendingSymbology", style = MaterialTheme.typography.bodySmall)
+                        Text("Format: $pendingSymbology", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                         OutlinedButton(
                             onClick = { carrierMenuExpanded = true },
                             modifier = Modifier.fillMaxWidth()
