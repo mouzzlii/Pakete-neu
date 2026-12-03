@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             .addOnCanceledListener { onError("Scan abgebrochen.") }
-                            .addOnFailureListener { error ->
+                            .addOnFailureListener {
                                 onError("Google Code Scanner ist nicht verfügbar. Prüfe Google Play-Dienste und Internetverbindung oder gib den Code manuell ein.")
                             }
                     }
@@ -192,17 +192,23 @@ private fun PaketshopScreen(
                 invalid = true
                 return@launch
             }
+            if (inserted) {
+                pendingCode = ""
+                selectedCarrier = ""
+            }
             try {
                 parcels = withContext(Dispatchers.IO) { store.all() }
             } catch (_: Exception) {
-                notice = "Paket wurde gespeichert, aber die Liste konnte nicht aktualisiert werden."
+                notice = if (inserted) {
+                    "Paket gespeichert, aber die Liste konnte nicht aktualisiert werden. Bitte App neu öffnen."
+                } else {
+                    "Paketliste konnte nicht aktualisiert werden. Der Code war bereits vorhanden."
+                }
                 invalid = true
                 return@launch
             }
-            pendingCode = ""
-            selectedCarrier = ""
             notice = if (inserted) {
-                "Paket gespeichert. Sendungsnummer kopiert; öffne das Geschäftskundenportal von $carrierToSave."
+                "Paket gespeichert. Übergabe an das Geschäftskundenportal wird vorbereitet."
             } else {
                 "Dieser Code ist bereits in der lokalen Paketliste."
             }
@@ -285,7 +291,7 @@ private fun PaketshopScreen(
                             enabled = selectedCarrier.isNotBlank(),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Bestätigen, Code kopieren & Portal öffnen")
+                            Text("Bestätigen & Geschäftskundenportal öffnen")
                         }
                     }
                 }
