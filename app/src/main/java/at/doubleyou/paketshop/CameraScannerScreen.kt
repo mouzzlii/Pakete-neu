@@ -1,0 +1,278 @@
+package at.doubleyou.paketshop
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.util.Size
+import android.view.MotionEvent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.common.InputImage
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+@Composable
+internal fun CameraScannerScreen(
+    onCode: (String, String) -> Unit,
+    onError: (String) -> Unit,
+    onCancel: () -> Unit
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var hasPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var permissionRequested by remember { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasPermission = granted
+        permissionRequested = true
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasPermission && !permissionRequested) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+
+    if (!hasPermission) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Kamerazugriff erforderlich", style = MaterialTheme.typography.titleLarge)
+                Text("Paket-Barcodes werden direkt auf diesem Gerät gelesen.", modifier = Modifier.padding(vertical = 12.dp))
+                Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                    Text("Kamerazugriff erlauben")
+                }
+                Button(onClick = onCancel) { Text("Zurück") }
+            }
+        }
+        return
+    }
+
+    val previewView = remember {
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.PERFORMANCE
+        }
+    }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    var zoomRatio by remember { mutableStateOf(1f) }
+    var maxZoomRatio by remember { mutableStateOf(1f) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var scannerStatus by remember { mutableStateOf("Barcode ruhig und vollständig in den Rahmen halten.") }
+
+    DisposableEffect(previewView, lifecycleOwner, hasPermission) {
+        val scannerOptions = BarcodeScannerOptions.Builder()
+            .setBarcodeFormats(
+                ScannerFormats.formats.first(),
+                *ScannerFormats.formats.drop(1).toIntArray()
+            )
+            .build()
+        val barcodeScanner = BarcodeScanning.getClient(scannerOptions)
+        val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+        var cameraProvider: ProcessCameraProvider? = null
+        val processing = AtomicBoolean(false)
+        val delivered = AtomicBoolean(false)
+        var previousValue = ""
+        var consecutiveMatches = 0
+
+        cameraProviderFuture.addListener({
+            try {
+                val provider = cameraProviderFuture.get()
+                cameraProvider = provider
+                val preview = Preview.Builder().build().also {
+                    it.surfaceProvider = previewView.surfaceProvider
+                }
+                val analysis = ImageAnalysis.Builder()
+                    .setTargetResolution(Size(1280, 720))
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+
+                analysis.setAnalyzer(analysisExecutor) { imageProxy ->
+                    if (!processing.compareAndSet(false, true)) {
+                        imageProxy.close()
+                    } else {
+                        val mediaImage = imageProxy.image
+                        if (mediaImage == null) {
+                            processing.set(false)
+                            imageProxy.close()
+                        } else {
+                            val inputImage = InputImage.fromMediaImage(
+                                mediaImage,
+                                imageProxy.imageInfo.rotationDegrees
+                            )
+                            barcodeScanner.process(inputImage)
+                                .addOnSuccessListener { barcodes ->
+                                    val match = barcodes.firstOrNull {
+                                        !it.rawValue.isNullOrBlank() &&
+                                            it.format in ScannerFormats.formats
+                                    }
+                                    val value = match?.rawValue?.trim().orEmpty()
+                                    if (value.isNotEmpty()) {
+                                        if (value == previousValue) {
+                                            consecutiveMatches += 1
+                                        } else {
+                                            previousValue = value
+                                            consecutiveMatches = 1
+                                        }
+                                        if (consecutiveMatches >= 2 && delivered.compareAndSet(false, true)) {
+                                            val format = barcodeFormatName(match?.format ?: Barcode.FORMAT_UNKNOWN)
+                                            ContextCompat.getMainExecutor(context).execute {
+                                                scannerStatus = "Barcode erkannt."
+                                                onCode(value, format)
+                                            }
+                                        }
+                                    } else {
+                                        previousValue = ""
+                                        consecutiveMatches = 0
+                                    }
+                                }
+                                .addOnFailureListener {
+                                    ContextCompat.getMainExecutor(context).execute {
+                                        scannerStatus = "Lesefehler. Bitte Abstand, Licht und Fokus prüfen."
+                                    }
+                                }
+                                .addOnCompleteListener {
+                                    imageProxy.close()
+                                    processing.set(false)
+                                }
+                        }
+                    }
+                }
+
+                provider.unbindAll()
+                val boundCamera = provider.bindToLifecycle(
+                    lifecycleOwner,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    preview,
+                    analysis
+                )
+                camera = boundCamera
+                maxZoomRatio = boundCamera.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
+                previewView.setOnTouchListener { view, event ->
+                    if (event.action == MotionEvent.ACTION_UP) {
+                        val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
+                        val action = FocusMeteringAction.Builder(point)
+                            .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                            .build()
+                        boundCamera.cameraControl.startFocusAndMetering(action)
+                        view.performClick()
+                    }
+                    true
+                }
+            } catch (_: Exception) {
+                ContextCompat.getMainExecutor(context).execute {
+                    onError("Kamera konnte nicht gestartet werden. Bitte Kameraberechtigung und Gerätekamera prüfen.")
+                }
+            }
+        }, ContextCompat.getMainExecutor(context))
+
+        onDispose {
+            cameraProvider?.unbindAll()
+            barcodeScanner.close()
+            analysisExecutor.shutdown()
+            camera = null
+        }
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Paketbarcode scannen", style = MaterialTheme.typography.titleLarge)
+                Button(onClick = onCancel) { Text("Schließen") }
+            }
+            Text(scannerStatus, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = {
+                        val next = (zoomRatio - 0.5f).coerceAtLeast(1f)
+                        zoomRatio = next
+                        camera?.cameraControl?.setZoomRatio(next)
+                    },
+                    enabled = zoomRatio > 1f
+                ) { Text("−") }
+                Text("  %.1fx  ".format(zoomRatio), style = MaterialTheme.typography.titleMedium)
+                Button(
+                    onClick = {
+                        val next = (zoomRatio + 0.5f).coerceAtMost(maxZoomRatio.coerceAtLeast(1f))
+                        zoomRatio = next
+                        camera?.cameraControl?.setZoomRatio(next)
+                    },
+                    enabled = zoomRatio < maxZoomRatio
+                ) { Text("+") }
+            }
+            Spacer(modifier = Modifier.padding(bottom = 4.dp))
+        }
+    }
+}
+
+private fun barcodeFormatName(format: Int): String = when (format) {
+    Barcode.FORMAT_CODE_128 -> "CODE_128"
+    Barcode.FORMAT_CODE_39 -> "CODE_39"
+    Barcode.FORMAT_CODE_93 -> "CODE_93"
+    Barcode.FORMAT_QR_CODE -> "QR"
+    Barcode.FORMAT_PDF417 -> "PDF417"
+    Barcode.FORMAT_AZTEC -> "AZTEC"
+    Barcode.FORMAT_DATA_MATRIX -> "DATA_MATRIX"
+    Barcode.FORMAT_ITF -> "ITF"
+    Barcode.FORMAT_EAN_13 -> "EAN_13"
+    Barcode.FORMAT_EAN_8 -> "EAN_8"
+    Barcode.FORMAT_CODABAR -> "CODABAR"
+    Barcode.FORMAT_UPC_A -> "UPC_A"
+    Barcode.FORMAT_UPC_E -> "UPC_E"
+    else -> "UNKNOWN"
+}
