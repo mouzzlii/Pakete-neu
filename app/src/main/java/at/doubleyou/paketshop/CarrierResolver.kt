@@ -10,7 +10,8 @@ data class CarrierResolution(
     val status: ResolutionStatus,
     val normalizedCode: String = "",
     val reason: String = "",
-    val detectedCarrier: String? = null
+    val detectedCarrier: String? = null,
+    val suggestedCarrier: String? = null
 )
 
 /**
@@ -46,10 +47,20 @@ object CarrierResolver {
             )
         }
 
+        // GLS documents an 8-character alphanumeric TrackID and an 11/12-digit
+        // numeric ParcelNumber. These shapes are hints only: other carriers and
+        // customer references can overlap, so never preselect or auto-route GLS.
+        val glsShape = (code.length == 8 && code.any(Char::isLetter) && code.all(Char::isLetterOrDigit)) ||
+            (code.length in 11..12 && code.all(Char::isDigit))
         return CarrierResolution(
             status = ResolutionStatus.NEEDS_CARRIER_CONFIRMATION,
             normalizedCode = code,
-            reason = "Paketdienst muss bestätigt werden. Barcodeformat und Prüfziffer reichen nicht für eine eindeutige Zuordnung."
+            reason = if (glsShape) {
+                "Codeformat passt zu einer GLS-TrackID oder GLS-Paketnummer. Bitte Paketdienst bestätigen."
+            } else {
+                "Paketdienst muss bestätigt werden. Barcodeformat und Prüfziffer reichen nicht für eine eindeutige Zuordnung."
+            },
+            suggestedCarrier = if (glsShape) "GLS" else null
         )
     }
 }
