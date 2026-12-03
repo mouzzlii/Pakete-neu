@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
                     onScan = { onCode, onError ->
                         try {
                             val options = GmsBarcodeScannerOptions.Builder()
-                                .setBarcodeFormats(*ScannerFormats.formats)
+                                .setBarcodeFormats(ScannerFormats.formats.first(), *ScannerFormats.formats.drop(1).toIntArray())
                                 .enableAutoZoom()
                                 .allowManualInput()
                                 .build()
