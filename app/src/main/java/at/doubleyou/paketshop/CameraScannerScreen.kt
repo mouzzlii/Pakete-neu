@@ -1,6 +1,7 @@
 package at.doubleyou.paketshop
 
 import android.Manifest
+import android.graphics.Rect
 import android.content.pm.PackageManager
 import android.util.Size
 import android.view.MotionEvent
@@ -27,12 +28,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Canvas
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +48,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -206,9 +217,17 @@ internal fun CameraScannerScreen(
                             activeScanner.process(inputImage)
                                 .addOnSuccessListener { barcodes ->
                                     if (!disposed.get()) {
-                                        val validBarcodes = barcodes.filter {
-                                            !it.rawValue.isNullOrBlank() &&
-                                                it.format in ScannerFormats.formats
+                                        // Only consider barcodes whose center falls inside the
+                                        // narrow horizontal scan slot shown to the user.
+                                        val validBarcodes = barcodes.filter { barcode ->
+                                            !barcode.rawValue.isNullOrBlank() &&
+                                                barcode.format in ScannerFormats.formats &&
+                                                isInsideCenterScanWindow(
+                                                    barcode.boundingBox,
+                                                    imageProxy.width,
+                                                    imageProxy.height,
+                                                    imageProxy.imageInfo.rotationDegrees
+                                                )
                                         }
                                         val values = distinctBarcodeValues(validBarcodes.map { it.rawValue })
                                         when (values.size) {
@@ -302,6 +321,7 @@ internal fun CameraScannerScreen(
             Text(scannerStatus, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+                CenterLaserScanOverlay(modifier = Modifier.fillMaxSize())
             }
             if (candidateChoices.isNotEmpty()) {
                 Column(
@@ -366,6 +386,81 @@ internal fun CameraScannerScreen(
             }
             Spacer(modifier = Modifier.padding(bottom = 4.dp))
         }
+    }
+}
+
+/**
+ * Barcode centers must lie in the central horizontal band. ML Kit reports the
+ * bounding box in the upright image coordinate space after applying rotation.
+ */
+internal fun isInsideCenterScanWindow(
+    bounds: Rect?,
+    imageWidth: Int,
+    imageHeight: Int,
+    rotationDegrees: Int,
+    windowTopFraction: Float = 0.36f,
+    windowBottomFraction: Float = 0.64f
+): Boolean {
+    if (bounds == null || imageWidth <= 0 || imageHeight <= 0) return false
+    val uprightHeight = if (rotationDegrees == 90 || rotationDegrees == 270) imageWidth else imageHeight
+    if (uprightHeight <= 0) return false
+    val centerY = (bounds.top.toFloat() + bounds.bottom.toFloat()) / 2f
+    val fraction = centerY / uprightHeight.toFloat()
+    return fraction in windowTopFraction..windowBottomFraction
+}
+
+@Composable
+private fun CenterLaserScanOverlay(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "laser-scan")
+    val laserProgress by transition.animateFloat(
+        initialValue = 0.08f,
+        targetValue = 0.92f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1450, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "laser-position"
+    )
+    Canvas(modifier = modifier) {
+        val apertureHeight = size.height * 0.24f
+        val top = (size.height - apertureHeight) / 2f
+        val bottom = top + apertureHeight
+        val left = size.width * 0.055f
+        val right = size.width * 0.945f
+        val shade = Color.Black.copy(alpha = 0.64f)
+
+        drawRect(shade, topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(size.width, top))
+        drawRect(
+            shade,
+            topLeft = Offset(0f, bottom),
+            size = androidx.compose.ui.geometry.Size(size.width, size.height - bottom)
+        )
+        drawRect(shade, topLeft = Offset(0f, top), size = androidx.compose.ui.geometry.Size(left, apertureHeight))
+        drawRect(
+            shade,
+            topLeft = Offset(right, top),
+            size = androidx.compose.ui.geometry.Size(size.width - right, apertureHeight)
+        )
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.95f),
+            topLeft = Offset(left, top),
+            size = androidx.compose.ui.geometry.Size(right - left, apertureHeight),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f, 12f),
+            style = Stroke(width = 2.5f)
+        )
+        val laserY = top + apertureHeight * laserProgress
+        drawLine(
+            color = Color.Red.copy(alpha = 0.28f),
+            start = Offset(left + 3f, laserY),
+            end = Offset(right - 3f, laserY),
+            strokeWidth = 9f
+        )
+        drawLine(
+            color = Color(0xFFFF3030),
+            start = Offset(left + 3f, laserY),
+            end = Offset(right - 3f, laserY),
+            strokeWidth = 2.5f
+        )
     }
 }
 
