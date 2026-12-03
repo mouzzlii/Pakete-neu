@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -148,6 +149,7 @@ private fun PaketshopScreen(
     var carrierMenuExpanded by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("Bereit. Scanne ein Paket oder gib den Code ein.") }
     var invalid by remember { mutableStateOf(false) }
+    var testMode by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         try {
@@ -217,7 +219,11 @@ private fun PaketshopScreen(
                 "Dieser Code ist bereits in der lokalen Paketliste."
             }
             invalid = !inserted
-            if (inserted) onOpenBusinessPortal(carrierToSave, codeToSave)
+            if (inserted && !testMode) {
+                onOpenBusinessPortal(carrierToSave, codeToSave)
+            } else if (inserted) {
+                notice = "Testmodus: Paket lokal gespeichert. Es wurde kein Portal geöffnet und keine Sendung ausgelöst."
+            }
         }
     }
 
@@ -230,6 +236,21 @@ private fun PaketshopScreen(
                 Text("PAKETSHOP", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 Text("Paketannahme", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text("Ein Scan. Eine klare Zuordnung. Kein Raten.", style = MaterialTheme.typography.bodyMedium)
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Testmodus", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (testMode) "Keine Portalübergabe oder Sendungsaktion" else "Portal wird nach Bestätigung geöffnet",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = testMode, onCheckedChange = { testMode = it })
             }
 
             Button(
