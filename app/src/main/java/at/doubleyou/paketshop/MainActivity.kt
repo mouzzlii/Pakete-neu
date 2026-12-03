@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
                                 Barcode.FORMAT_UPC_E
                             )
                             .enableAutoZoom()
+                            .allowManualInput()
                             .build()
 
                         GmsBarcodeScanning.getClient(this, options).startScan()
