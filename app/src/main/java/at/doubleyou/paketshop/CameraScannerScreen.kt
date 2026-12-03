@@ -1,7 +1,6 @@
 package at.doubleyou.paketshop
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Size
 import android.view.MotionEvent
@@ -116,8 +115,7 @@ internal fun CameraScannerScreen(
         var cameraProvider: ProcessCameraProvider? = null
         val processing = AtomicBoolean(false)
         val delivered = AtomicBoolean(false)
-        var previousValue = ""
-        var consecutiveMatches = 0
+        val stableBarcodeGate = StableBarcodeGate(requiredMatches = 2)
 
         cameraProviderFuture.addListener({
             try {
@@ -151,23 +149,12 @@ internal fun CameraScannerScreen(
                                             it.format in ScannerFormats.formats
                                     }
                                     val value = match?.rawValue?.trim().orEmpty()
-                                    if (value.isNotEmpty()) {
-                                        if (value == previousValue) {
-                                            consecutiveMatches += 1
-                                        } else {
-                                            previousValue = value
-                                            consecutiveMatches = 1
+                                    if (stableBarcodeGate.accept(value) && delivered.compareAndSet(false, true)) {
+                                        val format = barcodeFormatName(match?.format ?: Barcode.FORMAT_UNKNOWN)
+                                        ContextCompat.getMainExecutor(context).execute {
+                                            scannerStatus = "Barcode erkannt."
+                                            onCode(value, format)
                                         }
-                                        if (consecutiveMatches >= 2 && delivered.compareAndSet(false, true)) {
-                                            val format = barcodeFormatName(match?.format ?: Barcode.FORMAT_UNKNOWN)
-                                            ContextCompat.getMainExecutor(context).execute {
-                                                scannerStatus = "Barcode erkannt."
-                                                onCode(value, format)
-                                            }
-                                        }
-                                    } else {
-                                        previousValue = ""
-                                        consecutiveMatches = 0
                                     }
                                 }
                                 .addOnFailureListener {
