@@ -8,6 +8,7 @@ Eigenständige Neuentwicklung auf Basis der Paketshop-Anforderungen. TRAKUNA die
 - Google Code Scanner 16.1.0 mit Auto-Zoom; Kamera-UI und Scan werden von Google Play services bereitgestellt
 - Lokale Paketliste mit SQLite
 - Manuelle Codeeingabe als Rückfallebene
+- Sicherer Testmodus ist standardmäßig aktiviert: Pakete werden lokal gespeichert, ohne Portalöffnung oder Sendungsaktion; die Portalübergabe ist bewusst manuell zuschaltbar
 - Österreichische Post: automatische Erkennung ausschließlich anhand des veröffentlichten 22-stelligen IdentCode-Aufbaus, des Produktcodes und der gültigen 3/1-Modulo-10-Prüfziffer
 - DPD/Hermes/GLS/UPS: keine automatische Zuordnung aus bloßer Länge oder geratenen Präfixen
 - Nach Bestätigung wird die Sendungsnummer in die Zwischenablage kopiert und das offizielle Geschäftskundenportal geöffnet
