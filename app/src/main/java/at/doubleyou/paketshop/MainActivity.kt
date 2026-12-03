@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -49,13 +51,35 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val PaketshopForest = Color(0xFF174A3A)
+private val PaketshopGold = Color(0xFFC5A15A)
+private val PaketshopBlue = Color(0xFF397F9A)
+private val PaketshopCopper = Color(0xFFB8734F)
+private val PaketshopScheme = lightColorScheme(
+    primary = PaketshopForest,
+    onPrimary = Color.White,
+    secondary = PaketshopGold,
+    onSecondary = Color(0xFF241D10),
+    tertiary = PaketshopBlue,
+    onTertiary = Color.White,
+    background = Color(0xFFF7F6F1),
+    surface = Color(0xFFFFFEFA),
+    onSurface = Color(0xFF202720),
+    surfaceVariant = Color(0xFFE9EEE8),
+    onSurfaceVariant = Color(0xFF536158),
+    error = Color(0xFFB3261E),
+    onError = Color.White
+)
+
+private enum class NoticeTone { NEUTRAL, SUCCESS, WARNING, ERROR }
+
 class MainActivity : ComponentActivity() {
     private val store by lazy { ParcelStore(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = PaketshopScheme) {
                 PaketshopScreen(
                     store = store,
                     onOpenBusinessPortal = { carrier, code ->
@@ -77,39 +101,29 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onScan = { onCode, onError ->
-                        val options = GmsBarcodeScannerOptions.Builder()
-                            .setBarcodeFormats(
-                                Barcode.FORMAT_CODE_128,
-                                Barcode.FORMAT_CODE_39,
-                                Barcode.FORMAT_CODE_93,
-                                Barcode.FORMAT_QR_CODE,
-                                Barcode.FORMAT_PDF417,
-                                Barcode.FORMAT_AZTEC,
-                                Barcode.FORMAT_DATA_MATRIX,
-                                Barcode.FORMAT_ITF,
-                                Barcode.FORMAT_EAN_13,
-                                Barcode.FORMAT_EAN_8,
-                                Barcode.FORMAT_CODABAR,
-                                Barcode.FORMAT_UPC_A,
-                                Barcode.FORMAT_UPC_E
-                            )
-                            .enableAutoZoom()
-                            .allowManualInput()
-                            .build()
+                        try {
+                            val options = GmsBarcodeScannerOptions.Builder()
+                                .setBarcodeFormats(*ScannerFormats.formats)
+                                .enableAutoZoom()
+                                .allowManualInput()
+                                .build()
 
-                        GmsBarcodeScanning.getClient(this, options).startScan()
-                            .addOnSuccessListener { barcode ->
-                                val value = barcode.rawValue
-                                if (value.isNullOrBlank()) {
-                                    onError("Der Scanner hat keinen lesbaren Inhalt geliefert.")
-                                } else {
-                                    onCode(value, formatName(barcode.format))
+                            GmsBarcodeScanning.getClient(this, options).startScan()
+                                .addOnSuccessListener { barcode ->
+                                    val value = barcode.rawValue
+                                    if (value.isNullOrBlank()) {
+                                        onError("Der Scanner hat keinen lesbaren Inhalt geliefert.")
+                                    } else {
+                                        onCode(value, formatName(barcode.format))
+                                    }
                                 }
-                            }
-                            .addOnCanceledListener { onError("Scan abgebrochen.") }
-                            .addOnFailureListener {
-                                onError("Google Code Scanner ist nicht verfügbar. Prüfe Google Play-Dienste und Internetverbindung oder gib den Code manuell ein.")
-                            }
+                                .addOnCanceledListener { onError("Scan abgebrochen.") }
+                                .addOnFailureListener {
+                                    onError("Google Code Scanner ist nicht verfügbar. Prüfe Google Play-Dienste und Internetverbindung oder gib den Code manuell ein.")
+                                }
+                        } catch (_: Exception) {
+                            onError("Scanner konnte nicht gestartet werden. Prüfe Google Play-Dienste oder gib den Code manuell ein.")
+                        }
                     }
                 )
             }
@@ -148,7 +162,8 @@ private fun PaketshopScreen(
     var selectedCarrier by remember { mutableStateOf("") }
     var carrierMenuExpanded by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("Bereit. Scanne ein Paket oder gib den Code ein.") }
-    var invalid by remember { mutableStateOf(false) }
+    var noticeTone by remember { mutableStateOf(NoticeTone.NEUTRAL) }
+    var isScanning by remember { mutableStateOf(false) }
     var testMode by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
@@ -156,7 +171,7 @@ private fun PaketshopScreen(
             parcels = withContext(Dispatchers.IO) { store.all() }
         } catch (_: Exception) {
             notice = "Paketliste konnte nicht geladen werden. Bitte App neu starten; vorhandene Daten bleiben unangetastet."
-            invalid = true
+            noticeTone = NoticeTone.ERROR
         }
     }
 
@@ -164,7 +179,7 @@ private fun PaketshopScreen(
         val resolution = CarrierResolver.resolve(raw, symbology)
         if (resolution.status == ResolutionStatus.INVALID) {
             notice = resolution.reason
-            invalid = true
+            noticeTone = NoticeTone.ERROR
             return
         }
         pendingCode = resolution.normalizedCode
@@ -176,7 +191,7 @@ private fun PaketshopScreen(
         } else {
             "Code erkannt. Bitte Paketdienst bestätigen."
         }
-        invalid = false
+        noticeTone = if (resolution.status == ResolutionStatus.AUTO_DETECTED) NoticeTone.SUCCESS else NoticeTone.WARNING
     }
 
     fun savePending() {
@@ -195,7 +210,7 @@ private fun PaketshopScreen(
                 }
             } catch (_: Exception) {
                 notice = "Paket konnte nicht gespeichert werden. Bitte erneut versuchen."
-                invalid = true
+                noticeTone = NoticeTone.ERROR
                 return@launch
             }
             if (inserted) {
@@ -218,11 +233,12 @@ private fun PaketshopScreen(
             } else {
                 "Dieser Code ist bereits in der lokalen Paketliste."
             }
-            invalid = !inserted
+            noticeTone = if (inserted) NoticeTone.SUCCESS else NoticeTone.WARNING
             if (inserted && !testMode) {
                 onOpenBusinessPortal(carrierToSave, codeToSave)
             } else if (inserted) {
                 notice = "Testmodus: Paket lokal gespeichert. Es wurde kein Portal geöffnet und keine Sendung ausgelöst."
+                noticeTone = NoticeTone.SUCCESS
             }
         }
     }
@@ -255,15 +271,26 @@ private fun PaketshopScreen(
 
             Button(
                 onClick = {
+                    isScanning = true
+                    notice = "Scanner wird gestartet. Halte den Barcode vollständig und möglichst ruhig ins Bild."
+                    noticeTone = NoticeTone.NEUTRAL
                     onScan(
-                        { code, format -> acceptCode(code, format) },
-                        { error -> notice = error; invalid = true }
+                        { code, format ->
+                            isScanning = false
+                            acceptCode(code, format)
+                        },
+                        { error ->
+                            isScanning = false
+                            notice = error
+                            noticeTone = NoticeTone.ERROR
+                        }
                     )
                 },
+                enabled = !isScanning,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Barcode scannen")
+                Text(if (isScanning) "Scanner wird gestartet …" else "Barcode scannen")
             }
 
             OutlinedTextField(
@@ -330,7 +357,12 @@ private fun PaketshopScreen(
 
             Text(
                 notice,
-                color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = when (noticeTone) {
+                    NoticeTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+                    NoticeTone.SUCCESS -> PaketshopForest
+                    NoticeTone.WARNING -> PaketshopGold
+                    NoticeTone.ERROR -> MaterialTheme.colorScheme.error
+                },
                 style = MaterialTheme.typography.bodySmall
             )
 
