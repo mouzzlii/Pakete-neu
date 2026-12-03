@@ -1,7 +1,6 @@
 package at.doubleyou.paketshop
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CarrierResolverTest {
@@ -18,6 +17,24 @@ class CarrierResolverTest {
         val result = CarrierResolver.resolve(code, "CODE_128")
         assertEquals(ResolutionStatus.NEEDS_CARRIER_CONFIRMATION, result.status)
         assertEquals(code, result.normalizedCode)
+    }
+
+    @Test
+    fun knownParcelExamplesAreNeverUsedAsUnverifiedAutoDetectionRules() {
+        val examples = listOf(
+            "31220879741",
+            "1041606105947440140304",
+            "0400932541"
+        )
+        examples.forEach { code ->
+            val result = CarrierResolver.resolve(code)
+            assertEquals(
+                "Example $code must require explicit carrier confirmation",
+                ResolutionStatus.NEEDS_CARRIER_CONFIRMATION,
+                result.status
+            )
+            assertEquals(code, result.normalizedCode)
+        }
     }
 
     @Test
