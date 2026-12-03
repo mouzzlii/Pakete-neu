@@ -53,7 +53,8 @@ import kotlinx.coroutines.withContext
 
 private val PaketshopForest = Color(0xFF174A3A)
 private val PaketshopGold = Color(0xFFC5A15A)
-private val PaketshopBlue = Color(0xFF397F9A)
+private val PaketshopGoldText = Color(0xFF76551B)
+private val PaketshopBlue = Color(0xFF286B87)
 private val PaketshopScheme = lightColorScheme(
     primary = PaketshopForest,
     onPrimary = Color.White,
@@ -359,7 +360,7 @@ private fun PaketshopScreen(
                 color = when (noticeTone) {
                     NoticeTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
                     NoticeTone.SUCCESS -> PaketshopForest
-                    NoticeTone.WARNING -> PaketshopGold
+                    NoticeTone.WARNING -> PaketshopGoldText
                     NoticeTone.ERROR -> MaterialTheme.colorScheme.error
                 },
                 style = MaterialTheme.typography.bodySmall
