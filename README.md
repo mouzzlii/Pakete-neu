@@ -17,6 +17,8 @@ Eigenständige Neuentwicklung auf Basis der Paketshop-Anforderungen. TRAKUNA die
 
 - Der Google Code Scanner bleibt erhalten; Auto-Zoom und manuelle Eingabe bleiben aktiv.
 - Ein Scan kann nicht versehentlich mehrfach gleichzeitig gestartet werden; Start-/Fehler-/Ergebniszustände werden klar angezeigt.
+- Der beim Bestätigen aktive Testmodus wird für den gesamten Speichervorgang festgehalten; ein späteres Umschalten ändert die bereits bestätigte Aktion nicht.
+- Die Bestätigungsschaltfläche benennt die konkrete Folgeaktion (lokal speichern oder Geschäftskundenportal öffnen) ausdrücklich.
 - Alle bisher unterstützten Barcodeformate bleiben verfügbar, damit auch EAN-/UPC-kodierte Sendungsnummern lesbar bleiben.
 - Die Oberfläche verwendet die W-Materialwelt: metallisches Waldgrün als Hauptakzent, Gold als zurückhaltender Zweitakzent und Electric Blue für ergänzende Hinweise. Die Original-W-Primärfarbe bzw. das Original-Logo werden nicht nachgebildet oder verändert.
 - Statusfarben: Grün = erkannt/erfolgreich, Gold = Paketdienstbestätigung nötig, Rot = Fehler. Die Farbwerte sind eine UI-Annäherung an die Markenleitlinien, keine Festlegung der exakten Original-W-Farbwerte.
