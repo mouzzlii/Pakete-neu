@@ -201,15 +201,32 @@ internal fun CameraScannerScreen(
                             activeScanner.process(inputImage)
                                 .addOnSuccessListener { barcodes ->
                                     if (!disposed.get()) {
-                                        val match = barcodes.firstOrNull {
+                                        val validBarcodes = barcodes.filter {
                                             !it.rawValue.isNullOrBlank() &&
                                                 it.format in ScannerFormats.formats
                                         }
-                                        val value = match?.rawValue?.trim().orEmpty()
-                                        if (stableBarcodeGate.accept(value) && delivered.compareAndSet(false, true)) {
-                                            val format = barcodeFormatName(match?.format ?: Barcode.FORMAT_UNKNOWN)
-                                            scannerStatus = "Barcode erkannt."
-                                            onCode(value, format)
+                                        val values = distinctBarcodeValues(validBarcodes.map { it.rawValue })
+                                        when (values.size) {
+                                            0 -> stableBarcodeGate.accept(null)
+                                            1 -> {
+                                                val value = values.single()
+                                                val match = validBarcodes.firstOrNull {
+                                                    it.rawValue?.trim() == value
+                                                }
+                                                if (stableBarcodeGate.accept(value) &&
+                                                    delivered.compareAndSet(false, true)
+                                                ) {
+                                                    val format = barcodeFormatName(
+                                                        match?.format ?: Barcode.FORMAT_UNKNOWN
+                                                    )
+                                                    scannerStatus = "Barcode erkannt."
+                                                    onCode(value, format)
+                                                }
+                                            }
+                                            else -> {
+                                                stableBarcodeGate.reset()
+                                                scannerStatus = "Mehrere Barcodes erkannt. Bitte näher an den gewünschten Sendungsbarcode herangehen."
+                                            }
                                         }
                                     }
                                 }
