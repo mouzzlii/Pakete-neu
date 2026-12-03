@@ -1,13 +1,13 @@
 name: Paketshop Android CI
 
 on:
-  pull_request:
+  push:
     branches:
-      - main
+      - app/grundaufbau-2026-12-03
   workflow_dispatch:
 
 concurrency:
-  group: paketshop-android-${{ github.event.pull_request.number || github.ref }}
+  group: paketshop-android-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
