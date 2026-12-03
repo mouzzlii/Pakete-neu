@@ -1,0 +1,287 @@
+package at.doubleyou.paketshop
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.google.android.gms.mlkit.codescanner.GmsBarcodeScannerOptions
+import com.google.android.gms.mlkit.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    private val store by lazy { ParcelStore(applicationContext) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme {
+                PaketshopScreen(
+                    store = store,
+                    onOpenBusinessPortal = { carrier ->
+                        PortalCatalog.businessPortal(carrier)?.let { url ->
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }
+                    },
+                    onScan = { onCode, onError ->
+                        val options = GmsBarcodeScannerOptions.Builder()
+                            .setBarcodeFormats(
+                                Barcode.FORMAT_CODE_128,
+                                Barcode.FORMAT_CODE_39,
+                                Barcode.FORMAT_CODE_93,
+                                Barcode.FORMAT_QR_CODE,
+                                Barcode.FORMAT_PDF417,
+                                Barcode.FORMAT_AZTEC,
+                                Barcode.FORMAT_DATA_MATRIX,
+                                Barcode.FORMAT_ITF,
+                                Barcode.FORMAT_EAN_13,
+                                Barcode.FORMAT_EAN_8
+                            )
+                            .enableAutoZoom()
+                            .build()
+
+                        GmsBarcodeScanning.getClient(this, options).startScan()
+                            .addOnSuccessListener { barcode ->
+                                val value = barcode.rawValue
+                                if (value.isNullOrBlank()) {
+                                    onError("Der Scanner hat keinen lesbaren Inhalt geliefert.")
+                                } else {
+                                    onCode(value, formatName(barcode.format))
+                                }
+                            }
+                            .addOnCanceledListener { }
+                            .addOnFailureListener { error ->
+                                onError("Scanner nicht verfügbar: ${error.localizedMessage ?: "unbekannter Fehler"}")
+                            }
+                    }
+                )
+            }
+        }
+    }
+
+    private fun formatName(format: Int): String = when (format) {
+        Barcode.FORMAT_CODE_128 -> "CODE_128"
+        Barcode.FORMAT_CODE_39 -> "CODE_39"
+        Barcode.FORMAT_CODE_93 -> "CODE_93"
+        Barcode.FORMAT_QR_CODE -> "QR"
+        Barcode.FORMAT_PDF417 -> "PDF417"
+        Barcode.FORMAT_AZTEC -> "AZTEC"
+        Barcode.FORMAT_DATA_MATRIX -> "DATA_MATRIX"
+        Barcode.FORMAT_ITF -> "ITF"
+        Barcode.FORMAT_EAN_13 -> "EAN_13"
+        Barcode.FORMAT_EAN_8 -> "EAN_8"
+        else -> "UNKNOWN"
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun PaketshopScreen(
+    store: ParcelStore,
+    onOpenBusinessPortal: (String) -> Unit,
+    onScan: ((String, String) -> Unit, (String) -> Unit) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var parcels by remember { mutableStateOf(emptyList<ParcelRecord>()) }
+    var pendingCode by remember { mutableStateOf("") }
+    var pendingSymbology by remember { mutableStateOf("MANUAL") }
+    var manualCode by remember { mutableStateOf("") }
+    var selectedCarrier by remember { mutableStateOf("") }
+    var carrierMenuExpanded by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("Bereit. Scanne ein Paket oder gib den Code ein.") }
+    var invalid by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        parcels = withContext(Dispatchers.IO) { store.all() }
+    }
+
+    fun acceptCode(raw: String, symbology: String) {
+        val resolution = CarrierResolver.resolve(raw, symbology)
+        if (resolution.status == ResolutionStatus.INVALID) {
+            notice = resolution.reason
+            invalid = true
+            return
+        }
+        pendingCode = resolution.normalizedCode
+        pendingSymbology = symbology
+        manualCode = ""
+        selectedCarrier = ""
+        notice = "Code erkannt. Bitte Paketdienst bestätigen."
+        invalid = false
+    }
+
+    fun savePending() {
+        if (pendingCode.isBlank() || selectedCarrier.isBlank()) {
+            notice = "Bitte zuerst einen Paketdienst auswählen."
+            invalid = true
+            return
+        }
+        val codeToSave = pendingCode
+        val formatToSave = pendingSymbology
+        val carrierToSave = selectedCarrier
+        scope.launch {
+            val inserted = withContext(Dispatchers.IO) {
+                store.add(codeToSave, carrierToSave, formatToSave)
+            }
+            parcels = withContext(Dispatchers.IO) { store.all() }
+            pendingCode = ""
+            selectedCarrier = ""
+            notice = if (inserted) {
+                "Paket gespeichert. Öffne das Geschäftskundenportal von $carrierToSave."
+            } else {
+                "Dieser Code ist bereits in der lokalen Paketliste."
+            }
+            invalid = !inserted
+            if (inserted) onOpenBusinessPortal(carrierToSave)
+        }
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("PAKETSHOP", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Paketannahme", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Ein Scan. Eine klare Zuordnung. Kein Raten.", style = MaterialTheme.typography.bodyMedium)
+            }
+
+            Button(
+                onClick = {
+                    onScan(
+                        { code, format -> acceptCode(code, format) },
+                        { error -> notice = error; invalid = true }
+                    )
+                },
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text("Barcode scannen")
+            }
+
+            OutlinedTextField(
+                value = manualCode,
+                onValueChange = { manualCode = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Sendungsnummer manuell eingeben") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+            )
+            OutlinedButton(
+                onClick = { acceptCode(manualCode, "MANUAL") },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Code übernehmen")
+            }
+
+            if (pendingCode.isNotBlank()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Erkannter Code", fontWeight = FontWeight.SemiBold)
+                        Text(pendingCode, style = MaterialTheme.typography.titleMedium)
+                        Text("Format: $pendingSymbology", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(
+                            onClick = { carrierMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (selectedCarrier.isBlank()) "Paketdienst auswählen" else selectedCarrier)
+                        }
+                        DropdownMenu(
+                            expanded = carrierMenuExpanded,
+                            onDismissRequest = { carrierMenuExpanded = false }
+                        ) {
+                            PortalCatalog.carriers.forEach { carrier ->
+                                DropdownMenuItem(
+                                    text = { Text(carrier) },
+                                    onClick = {
+                                        selectedCarrier = carrier
+                                        carrierMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = { savePending() },
+                            enabled = selectedCarrier.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Bestätigen und Geschäftskundenportal öffnen")
+                        }
+                    }
+                }
+            }
+
+            Text(
+                notice,
+                color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Lokale Paketliste", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("${parcels.size}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            if (parcels.isEmpty()) {
+                Text("Noch keine Pakete erfasst.", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f, fill = true),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(parcels, key = { it.id }) { parcel ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(parcel.carrier, fontWeight = FontWeight.SemiBold)
+                                Text(parcel.code, style = MaterialTheme.typography.bodyMedium)
+                                Text(parcel.symbology, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+        }
+    }
+}
