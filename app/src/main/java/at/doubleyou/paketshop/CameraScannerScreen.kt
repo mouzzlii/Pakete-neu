@@ -105,6 +105,8 @@ internal fun CameraScannerScreen(
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     var zoomRatio by remember { mutableStateOf(1f) }
     var maxZoomRatio by remember { mutableStateOf(1f) }
+    var hasFlashUnit by remember { mutableStateOf(false) }
+    var torchEnabled by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf<Camera?>(null) }
     var scannerStatus by remember { mutableStateOf("Barcode ruhig und vollständig in den Rahmen halten.") }
 
@@ -155,6 +157,8 @@ internal fun CameraScannerScreen(
                 }
 
                 camera = boundCamera
+                hasFlashUnit = boundCamera.cameraInfo.hasFlashUnit()
+                torchEnabled = false
                 val supportedMaxZoom = boundCamera.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
                 maxZoomRatio = supportedMaxZoom
                 val zoomCallback = ZoomSuggestionOptions.ZoomCallback { suggestedRatio ->
@@ -245,7 +249,10 @@ internal fun CameraScannerScreen(
             cameraProvider?.unbindAll()
             barcodeScanner?.close()
             analysisExecutor.shutdown()
+            camera?.cameraControl?.enableTorch(false)
             camera = null
+            torchEnabled = false
+            hasFlashUnit = false
         }
     }
 
@@ -285,6 +292,21 @@ internal fun CameraScannerScreen(
                     },
                     enabled = zoomRatio < maxZoomRatio
                 ) { Text("+") }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Button(
+                    onClick = {
+                        val next = !torchEnabled
+                        camera?.cameraControl?.enableTorch(next)
+                        torchEnabled = next
+                    },
+                    enabled = hasFlashUnit
+                ) {
+                    Text(if (torchEnabled) "Licht ausschalten" else "Licht einschalten")
+                }
             }
             Spacer(modifier = Modifier.padding(bottom = 4.dp))
         }
