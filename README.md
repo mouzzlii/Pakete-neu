@@ -1,16 +1,28 @@
-# Pakete-neu
+# Pakete-neu – Legacy-/Referenzrepository
 
-## Repository-Status
+**Status: keine aktive Produktquelle.** Dieses Repository wird nicht als zweite Paketshop-App weiterentwickelt.
 
-Dieses Repository ist derzeit ein **leeres Projektgerüst**. Der aktuelle Stand enthält nur diese README-Datei und den Rechtehinweis; es gibt noch keine Anwendungsquellen, Build-Konfiguration oder Tests.
+## Verbindliche TRAKUNA-Quellen
 
-Es ist deshalb weder eine installierbare App noch eine bestätigte Buildquelle. Bitte nicht mit `Pakete`, `Pakete-Scanner`, `Paketescanner` oder `multi-carrier-gateway-neu` verwechseln.
+- **Aktive Android-App:** [mouzzlii/Fuck – TRAKUNA](https://github.com/mouzzlii/Fuck)
+- **Kanonische Integrationsarchitektur und Carrier-Verträge:** [mouzzlii/multi-carrier-gateway](https://github.com/mouzzlii/multi-carrier-gateway)
 
-## Nächster Schritt
+Neue Android-Funktionen, Paketshop-Abläufe, Einstellungen und Scanneränderungen gehören ausschließlich in die TRAKUNA-App. Carrier-Registry, Adapterverträge und Integrationsfreigaben werden ausschließlich im privaten Gateway gepflegt.
 
-Erst nach Festlegung der kanonischen Paket-/Scanner-Quelle und einer geprüften Projektübernahme sollte hier eine eigenständige Anwendung aufgebaut werden.
+## Historische Entwicklungsstände
 
----
+- Der Default-Branch `main` enthält nur dieses README und `PROPRIETARY-NOTICE.md`; er ist keine installierbare App.
+- Die eigenständige App-Neuentwicklung aus den früheren Draft-PRs #2 und #3 wurde am 06.12.2026 nach Architektur- und Sicherheitsvergleich geschlossen, nicht gemergt.
+- Die zugehörigen Feature-Branches bleiben als historische Referenz bestehen. Sie sind keine freigegebene zweite Produktlinie und sollen nicht separat weiterentwickelt oder veröffentlicht werden.
+- Mögliche Verbesserungen daraus (z. B. Scanner-UX oder nicht bindende Carrier-Format-Hinweise) dürfen nur nach Codeprüfung, Kompatibilitäts- und Sicherheitstests in TRAKUNA übernommen werden.
+- Die separate SQLite-Paketablage dieses Prototyps ist nicht die TRAKUNA-Datenquelle und darf wegen des abweichenden, nicht verschlüsselten Datenmodells nicht als Ersatz verwendet werden.
+
+## Entwicklungsregeln
+
+- Keine neuen App-Funktionen, Builds oder Releases in diesem Repository.
+- Keine automatische Carrier-Zuordnung aus bloßer Nummernlänge oder unbestätigten Mustern.
+- Keine Datenmigration oder Codeübernahme ohne geprüften Backup-/Restore-Pfad.
+- Dieses Repository und seine Historie bleiben erhalten; keine stillschweigende Löschung.
 
 ## Rights and confidentiality
 
